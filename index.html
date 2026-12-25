@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="·">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>·</title>
+<style>
+:root{--acc:#30d158;--bg:#000;--card:#1c1c1e;--fg:#f5f5f7;--mut:#98989f;--line:#38383a}
+:root.light{--bg:#f2f2f7;--card:#fff;--fg:#111;--mut:#6c6c70;--line:#d1d1d6}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--fg);font:17px/1.35 -apple-system,system-ui,sans-serif;touch-action:manipulation}
+[hidden]{display:none!important}
+#lock{position:fixed;inset:0;background:#000;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:32px}
+#lock input{width:240px;text-align:center;background:#111;color:#fff;border:1px solid #333}
+#lock button{width:240px;background:#222;color:#fff}
+.shake{animation:sh .25s}@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#app{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 90px);max-width:640px;margin:auto}
+h1{font-size:32px;margin:4px 0 14px}h2{font-size:20px;margin:22px 0 10px}
+.card{background:var(--card);border-radius:18px;padding:14px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.mut{color:var(--mut);font-size:14px}
+button,input,select,textarea{font:inherit;font-size:17px;border:0;border-radius:12px;padding:11px 14px;color:var(--fg)}
+button{background:color-mix(in srgb,var(--fg) 12%,transparent);font-weight:600;min-height:44px;min-width:44px}
+button.pri{background:var(--acc);color:#000}button.del{color:#ff453a}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);width:100%}
+input[type=color]{height:48px;padding:4px}input[type=range]{border:0;background:none}
+textarea{min-height:80px}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+.check{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:none;flex:none;padding:0}
+.check.on{background:var(--acc);border-color:var(--acc);color:#000}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:var(--acc)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(env(safe-area-inset-bottom) + 4px);z-index:5}
+nav button{flex:1;background:none;font-size:12px;color:var(--mut);white-space:pre-line;padding:6px 2px}nav button.on{color:var(--acc)}
+#sheet,#dlg{position:fixed;inset:0;overflow:auto;z-index:10}
+#sheet{background:var(--bg);padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 30px)}
+#dlg{z-index:20;background:#000a;display:flex;align-items:center;justify-content:center;padding:28px}
+#dlg>div{width:100%;max-width:400px;background:var(--card)}
+#busy{position:fixed;inset:0;background:#000b;color:#fff;z-index:30;display:flex;align-items:center;justify-content:center}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tile{position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--card);padding:0}
+.tile img{width:100%;height:100%;object-fit:cover}
+.tile span{position:absolute;left:0;right:0;bottom:0;background:#0009;color:#fff;font-size:12px;padding:3px}
+.full{width:100%;border-radius:14px;display:block;max-height:75vh;object-fit:contain;background:#000}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cal button{padding:0;min-width:0;font-size:13px}
+.cmp{position:relative;aspect-ratio:3/4;background:#000;border-radius:14px;overflow:hidden}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button.on{background:var(--acc);color:#000}
+</style>
+</head>
+<body>
+<div id="app" hidden></div>
+<nav id="nav" hidden></nav>
+<div id="sheet" hidden></div>
+<div id="dlg" hidden></div>
+<div id="busy" hidden>…</div>
+<form id="lock" autocomplete="off">
+  <input id="p1" type="password" autocomplete="off" autocapitalize="off">
+  <input id="p2" type="password" autocomplete="off" autocapitalize="off" hidden>
+  <button>→</button>
+</form>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const app=$('#app'),nav=$('#nav'),sheet=$('#sheet'),dlg=$('#dlg'),lockEl=$('#lock'),p1=$('#p1'),p2=$('#p2');
+const ITER=600000, CHUNK=4*1024*1024, DAYS=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+const enc=new TextEncoder(), dec=new TextDecoder();
+let db, meta=null, KEY=null, S=null, tab='today', day=null, busy=0, picking=false, soft=false, urls=[], sheetUrls=[], fails=0;
+
+/* ---------- database e cifratura ---------- */
+const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+function openDB(){const r=indexedDB.open('d',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('media')};return req(r)}
+const get=(st,k)=>req(db.transaction(st).objectStore(st).get(k));
+const allKeys=st=>req(db.transaction(st).objectStore(st).getAllKeys());
+function write(st,fn){return new Promise((ok,no)=>{const t=db.transaction(st,'readwrite');t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error);fn(t.objectStore(st))})}
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const uid=()=>Array.from(rnd(9),b=>b.toString(16).padStart(2,'0')).join('');
+async function encrypt(key,data,aad){const iv=rnd(12);return{iv,ct:await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(aad)},key,data)}}
+const decrypt=(key,r,aad)=>crypto.subtle.decrypt({name:'AES-GCM',iv:r.iv,additionalData:enc.encode(aad)},key,r.ct);
+async function kek(pw,salt,it){const base=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},base,{name:'AES-GCM',length:256},false,['wrapKey','unwrapKey'])}
+async function wrap(pw,master){const salt=rnd(16),iv=rnd(12);
+  const w=await crypto.subtle.wrapKey('raw',master,await kek(pw,salt,ITER),{name:'AES-GCM',iv});return{salt,iv,w,it:ITER}}
+async function unwrap(pw,m,extractable=false){return crypto.subtle.unwrapKey('raw',m.w,await kek(pw,m.salt,m.it),{name:'AES-GCM',iv:m.iv},{name:'AES-GCM'},extractable,['encrypt','decrypt'])}
+
+let queue=Promise.resolve();
+function save(){const key=KEY, data=enc.encode(JSON.stringify(S));
+  queue=queue.then(async()=>{const r=await encrypt(key,data,'state');await write('kv',s=>s.put(r,'state'))})
+    .catch(()=>tell('Salvataggio non riuscito: controlla lo spazio libero sul telefono.'));
+  return queue}
+
+async function putMedia(blob){const id=uid(), key=KEY, n=Math.max(1,Math.ceil(blob.size/CHUNK));
+  for(let i=0;i<n;i++){const k=id+':'+i, r=await encrypt(key,await blob.slice(i*CHUNK,(i+1)*CHUNK).arrayBuffer(),k);await write('media',s=>s.put(r,k))}
+  return{id,n,type:blob.type}}
+async function getURL(m,list){const key=KEY, parts=[];
+  for(let i=0;i<m.n;i++){const k=m.id+':'+i;parts.push(await decrypt(key,await get('media',k),k))}
+  const u=URL.createObjectURL(new Blob(parts,{type:m.type}));list.push(u);return u}
+const delMedia=items=>items.length?write('media',s=>{for(const m of items)for(const x of [m,m.thumb])if(x)for(let i=0;i<x.n;i++)s.delete(x.id+':'+i)}):Promise.resolve();
+
+async function shrink(file,max){const url=URL.createObjectURL(file);
+  try{const img=new Image();img.src=url;await img.decode();
+    const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)), c=document.createElement('canvas');
+    c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.88));c.width=c.height=0;if(!b)throw 0;return b}
+  finally{URL.revokeObjectURL(url)}}
+async function storeFile(f){
+  if(f.type.startsWith('video'))return await putMedia(f);
+  const m=await putMedia(await shrink(f,2200));m.thumb=await putMedia(await shrink(f,360));return m}
+async function working(fn){busy++;$('#busy').hidden=false;
+  try{return await fn()}catch(e){console.error(e);tell('Operazione non riuscita. Il file potrebbe non essere supportato o lo spazio è finito.')}
+  finally{if(!--busy)$('#busy').hidden=true}}
+
+/* ---------- interfaccia di base ---------- */
+function h(tag,a,...kids){const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(a||{})){if(k.startsWith('on'))e[k]=v;else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v)}
+  for(const c of kids.flat(9))if(c!=null&&c!==false)e.append(c);return e}
+const btn=(t,fn,c='')=>h('button',{type:'button',className:c,onclick:fn},t);
+const field=(t,el)=>h('div',{},h('label',{},t),el);
+function dialog(text,buttons){return new Promise(ok=>{dlg.replaceChildren(h('div',{className:'card'},h('p',{},text),h('div',{className:'row',style:'margin-top:14px;justify-content:flex-end'},buttons.map(([t,v,c])=>btn(t,()=>{dlg.hidden=true;ok(v)},c)))));dlg.hidden=false})}
+const tell=t=>dialog(t,[['OK',true,'pri']]);
+const ask=t=>dialog(t,[['Annulla',false],['Conferma',true,'del']]);
+function openSheet(title,...body){closeSheet();sheet.append(h('div',{className:'row'},h('h2',{className:'grow'},title),btn('Chiudi',()=>{closeSheet();render()})),...body.flat(9).filter(Boolean));sheet.hidden=false;sheet.scrollTop=0}
+function closeSheet(){sheet.hidden=true;sheet.replaceChildren();sheetUrls.forEach(URL.revokeObjectURL);sheetUrls=[]}
+function pick(accept,multiple,cb){const i=h('input',{type:'file',accept,multiple,hidden:true});
+  i.onchange=()=>{const f=[...i.files];i.remove();picking=false;if(f.length)cb(f)};i.oncancel=()=>{picking=false;i.remove()};
+  document.body.append(i);picking=true;i.click()}
+
+/* ---------- blocco ---------- */
+function showLock(){p1.value=p2.value='';lockEl.hidden=false;app.hidden=nav.hidden=true;
+  for(const e of [sheet,dlg,$('#busy')])e.style.visibility='hidden';
+  const setup=!meta;p2.hidden=!setup;p1.placeholder=setup?'Nuova password':'';p2.placeholder=setup?'Ripeti password':''}
+function reveal(){lockEl.hidden=true;app.hidden=nav.hidden=false;soft=false;for(const e of [sheet,dlg,$('#busy')])e.style.visibility=''}
+function lock(){
+  if(!KEY){showLock();return}
+  document.activeElement&&document.activeElement.blur();
+  document.querySelectorAll('video').forEach(v=>v.pause());
+  /* durante scelta file o salvataggio si copre tutto senza perdere il lavoro */
+  if(picking||busy||soft){soft=true;showLock();return}
+  KEY=S=null;closeSheet();dlg.hidden=true;dlg.replaceChildren();app.replaceChildren();nav.replaceChildren();
+  urls.forEach(URL.revokeObjectURL);urls=[];tab='today';day=null;showLock()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)lock()});
+addEventListener('pagehide',lock);
+document.addEventListener('pointerdown',()=>{picking=false},true);
+
+lockEl.onsubmit=async e=>{e.preventDefault();const pw=p1.value;if(!pw)return;
+  const b=lockEl.querySelector('button');if(b.disabled)return;b.disabled=true;
+  try{
+    if(!meta){if(pw.length<4||pw!==p2.value)throw 0;
+      const master=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+      const m=await wrap(pw,master), key=await unwrap(pw,m), st=fresh(), r=await encrypt(key,enc.encode(JSON.stringify(st)),'state');
+      await write('kv',s=>{s.put(m,'meta');s.put(r,'state')});meta=m;KEY=key;S=st;navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}
+    else{const key=await unwrap(pw,meta);
+      if(soft){fails=0;p1.blur();reveal();return}
+      const st=JSON.parse(dec.decode(await decrypt(key,await get('kv','state'),'state')));KEY=key;S=st;if(!busy)await cleanup()}
+    fails=0;p1.blur();p2.blur();if(document.hidden){lock();return}reveal();day=today();render()
+  }catch(err){fails++;await new Promise(ok=>setTimeout(ok,Math.min(fails*400,5000)));p1.value=p2.value='';
+    lockEl.classList.remove('shake');void lockEl.offsetWidth;lockEl.classList.add('shake')}
+  finally{b.disabled=false}};
+
+/* ---------- dati ---------- */
+function fresh(){return{v:1,title:'Oggi',theme:'dark',accent:'#30d158',
+  goals:[{id:uid(),name:'Acqua',emoji:'💧',type:'qty',target:2000,step:250,unit:'ml'},
+    {id:uid(),name:'Latte',emoji:'🥛',type:'qty',target:1000,step:250,unit:'ml'},
+    {id:uid(),name:'Mangiare sano',emoji:'🥗',type:'check'},
+    {id:uid(),name:'Allenamento',emoji:'🏋️',type:'workout'}],
+  ex:{},routine:[[],[],[],[],[],[],[]],logs:{},progress:[]}}
+const allMedia=()=>[...Object.values(S.ex).flatMap(x=>x.media),...S.progress.flatMap(p=>p.media)];
+async function cleanup(){const used=new Set(allMedia().flatMap(m=>[m.id,m.thumb&&m.thumb.id]));
+  const bad=(await allKeys('media')).filter(k=>!used.has(k.split(':')[0]));if(bad.length)await write('media',s=>bad.forEach(k=>s.delete(k)))}
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>iso(new Date());
+const parse=s=>new Date(s+'T12:00');
+const shift=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const wd=s=>(parse(s).getDay()+6)%7;
+const nice=s=>parse(s).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+const short=s=>parse(s).toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'2-digit'});
+const getLog=d=>S.logs[d]||{g:{},ex:{},note:''};
+const dayEx=d=>S.routine[wd(d)].map(id=>S.ex[id]).filter(Boolean);
+function status(d){const l=getLog(d);let need=0,done=0;
+  for(const g of S.goals){
+    if(g.type==='workout'){const list=dayEx(d);if(!list.length)continue;need++;if(list.every(x=>l.ex[x.id]))done++}
+    else{need++;if(g.type==='qty'?(l.g[g.id]||0)>=g.target:l.g[g.id])done++}}
+  return{need,done,pct:need?done/need:0}}
+function change(fn){const l=S.logs[day]||(S.logs[day]={g:{},ex:{},note:''});fn(l);l.pct=status(day).pct;save();render()}
+function streak(){let d=today(),n=0;if(!(S.logs[d]&&S.logs[d].pct===1))d=shift(d,-1);while(S.logs[d]&&S.logs[d].pct===1){n++;d=shift(d,-1)}return n}
+
+/* ---------- schermate ---------- */
+function render(){
+  if(!S)return;
+  document.documentElement.classList.toggle('light',S.theme==='light');
+  document.documentElement.style.setProperty('--acc',S.accent);
+  nav.replaceChildren(...[['today','✅\nOggi'],['train','🏋️\nScheda'],['prog','📈\nProgressi'],['set','⚙️\nOpzioni']].map(([k,t])=>btn(t,()=>{tab=k;if(k==='today')day=today();render();scrollTo(0,0)},tab===k?'on':'')));
+  urls.forEach(URL.revokeObjectURL);urls=[];
+  app.replaceChildren(...({today:viewToday,train:viewTrain,prog:viewProg,set:viewSet})[tab]().flat(9).filter(Boolean))}
+
+function viewToday(){
+  const l=getLog(day), st=status(day), t=today();
+  const cards=S.goals.map(g=>{
+    if(g.type==='qty'){const v=l.g[g.id]||0;
+      return h('div',{className:'card'},h('div',{className:'row'},h('b',{className:'grow'},g.emoji+' '+g.name),h('span',{},v+' / '+g.target+' '+g.unit+(v>=g.target?' ✓':''))),
+        h('div',{className:'bar'},h('i',{style:'width:'+Math.min(100,v/g.target*100)+'%'})),
+        h('div',{className:'row'},btn('−'+g.step,()=>change(l=>l.g[g.id]=Math.max(0,(l.g[g.id]||0)-g.step))),
+          btn('+'+g.step,()=>change(l=>l.g[g.id]=(l.g[g.id]||0)+g.step),'pri grow'),btn('+'+g.step*2,()=>change(l=>l.g[g.id]=(l.g[g.id]||0)+g.step*2))))}
+    if(g.type==='check'){const on=!!l.g[g.id];
+      return h('div',{className:'card row'},h('b',{className:'grow'},g.emoji+' '+g.name),btn(on?'✓':'',()=>change(l=>l.g[g.id]=!on),'check'+(on?' on':'')))}
+    const list=dayEx(day);
+    return h('div',{className:'card'},h('b',{},g.emoji+' '+g.name),
+      list.length?list.map(x=>{const r=l.ex[x.id];return h('div',{className:'row',style:'margin-top:12px'},
+        h('div',{className:'grow',onclick:()=>showEx(x.id)},x.name,h('div',{className:'mut'},detail(r||x)+' ›')),
+        btn(r?'✓':'',()=>change(l=>{if(r)delete l.ex[x.id];else l.ex[x.id]={sets:x.sets,reps:x.reps,kg:x.kg}}),'check'+(r?' on':'')))})
+      :h('p',{className:'mut'},'Giorno di riposo: nessun esercizio in scheda.'))});
+  const note=h('textarea',{value:l.note,placeholder:'Pasti, sensazioni, appunti…',onchange:e=>{const v=e.target.value,d=day;const x=S.logs[d]||(S.logs[d]={g:{},ex:{},note:''});x.note=v;x.pct=status(d).pct;save()}});
+  return[h('h1',{},day===t?S.title:short(day)),
+    h('div',{className:'row'},btn('‹',()=>{day=shift(day,-1);render()}),h('div',{className:'grow',style:'text-align:center'},nice(day)),btn('›',()=>{if(day<today()){day=shift(day,1);render()}})),
+    h('div',{className:'card',style:'margin-top:10px'},h('div',{className:'row'},h('b',{className:'grow'},st.done+' di '+st.need+' obiettivi'),h('span',{},'🔥 '+streak()+(streak()===1?' giorno':' giorni'))),h('div',{className:'bar'},h('i',{style:'width:'+st.pct*100+'%'}))),
+    cards,h('h2',{},'Note del giorno'),note]}
+
+const detail=x=>[x.sets&&x.reps?x.sets+' × '+x.reps:x.sets?x.sets+' serie':x.reps,x.kg&&x.kg+' kg'].filter(Boolean).join(' · ')||'Dettagli';
+
+function viewTrain(){
+  return[h('h1',{},'Scheda settimanale'),btn('+ Nuovo esercizio',()=>editEx(),'pri'),
+    DAYS.map((n,i)=>[h('h2',{},n),S.routine[i].length?S.routine[i].map((id,j)=>h('div',{className:'card row'},
+      h('div',{className:'grow',onclick:()=>showEx(id)},S.ex[id].name,h('div',{className:'mut'},detail(S.ex[id]))),
+      j>0&&btn('↑',()=>{const a=S.routine[i];[a[j-1],a[j]]=[a[j],a[j-1]];save();render()}),
+      btn('Apri',()=>showEx(id)))):h('p',{className:'mut'},'Riposo')]),
+    Object.values(S.ex).some(x=>!S.routine.flat().includes(x.id))&&[h('h2',{},'Senza giorno'),Object.values(S.ex).filter(x=>!S.routine.flat().includes(x.id)).map(x=>h('div',{className:'card',onclick:()=>showEx(x.id)},x.name+' ›'))]]}
+
+function mediaView(m){const box=h('div',{className:'card'});
+  if(m.type.startsWith('video'))box.append(btn('▶︎ Carica video',async e=>{const b=e.target;b.disabled=true;
+    try{const u=await getURL(m,sheetUrls);b.replaceWith(h('video',{src:u,controls:true,playsInline:true,className:'full'}))}catch{b.textContent='Video non disponibile'}}));
+  else{const i=h('img',{className:'full',alt:''});box.append(i);getURL(m,sheetUrls).then(u=>i.src=u).catch(()=>{})}
+  return box}
+
+function showEx(id){const x=S.ex[id];if(!x)return;
+  const hist=Object.keys(S.logs).filter(d=>S.logs[d].ex[id]).sort().reverse().slice(0,20);
+  openSheet(x.name,h('p',{className:'mut'},detail(x)),x.notes&&h('div',{className:'card',style:'white-space:pre-wrap'},x.notes),
+    x.media.map(mediaView),btn('Modifica',()=>editEx(id),'pri'),
+    hist.length?[h('h2',{},'Storico'),h('div',{className:'card'},hist.map(d=>h('div',{className:'row'},h('span',{className:'grow'},short(d)),h('span',{className:'mut'},detail(S.logs[d].ex[id])))))]:null)}
+
+function editEx(id){const old=id&&S.ex[id];
+  const name=h('input',{value:old?old.name:''}),sets=h('input',{value:old?old.sets:'',inputMode:'numeric'}),reps=h('input',{value:old?old.reps:''}),
+    kg=h('input',{value:old?old.kg:'',inputMode:'decimal'}),notes=h('textarea',{value:old?old.notes:''});
+  const days=new Set(S.routine.map((a,i)=>a.includes(id)?i:-1).filter(i=>i>=0));
+  const chips=h('div',{className:'chips'},DAYS.map((n,i)=>btn(n,e=>{days.has(i)?days.delete(i):days.add(i);e.target.classList.toggle('on')},days.has(i)?'on':'')));
+  const added=[], removed=new Set(), list=h('div');
+  const draw=()=>list.replaceChildren(...(old?old.media:[]).filter(m=>!removed.has(m)).map((m,i)=>h('div',{className:'row card'},h('span',{className:'grow'},(m.type.startsWith('video')?'🎬 Video ':'🖼 Foto ')+(i+1)),btn('Rimuovi',()=>{removed.add(m);draw()},'del'))),
+    ...added.map(f=>h('div',{className:'row card'},h('span',{className:'grow'},'Nuovo: '+f.name),btn('Rimuovi',()=>{added.splice(added.indexOf(f),1);draw()},'del'))));
+  draw();
+  openSheet(old?'Modifica esercizio':'Nuovo esercizio',field('Nome',name),field('Serie',sets),field('Ripetizioni o durata',reps),field('Peso (kg)',kg),field('Note',notes),
+    field('Giorni',chips),field('Foto e video',list),btn('+ Aggiungi foto o video',()=>pick('image/*,video/*',true,f=>{added.push(...f);draw()})),
+    h('div',{style:'margin-top:16px'},btn('Salva',async()=>{if(!name.value.trim())return tell('Scrivi il nome dell’esercizio.');
+      await working(async()=>{const stored=[];for(const f of added)stored.push(await storeFile(f));
+        const eid=id||uid();
+        S.ex[eid]={id:eid,name:name.value.trim(),sets:sets.value.trim(),reps:reps.value.trim(),kg:kg.value.trim(),notes:notes.value,media:[...(old?old.media:[]).filter(m=>!removed.has(m)),...stored]};
+        S.routine.forEach((a,i)=>{const has=a.includes(eid);if(days.has(i)&&!has)a.push(eid);if(!days.has(i)&&has)a.splice(a.indexOf(eid),1)});
+        await save();await delMedia([...removed]);closeSheet();render()})},'pri')),
+    old&&h('div',{style:'margin-top:30px'},btn('Elimina esercizio',async()=>{if(!await ask('Eliminare “'+old.name+'” con foto e video?'))return;
+      delete S.ex[id];S.routine=S.routine.map(a=>a.filter(x=>x!==id));await save();await delMedia(old.media);closeSheet();render()},'del')))}
+
+function thumb(m,date,fn){const i=h('img',{alt:''});getURL(m.thumb||m,urls).then(u=>i.src=u).catch(()=>{});return h('button',{type:'button',className:'tile',onclick:fn},i,h('span',{},short(date)))}
+
+function chart(){const p=S.progress.filter(x=>x.weight).sort((a,b)=>a.date.localeCompare(b.date));if(p.length<2)return null;
+  const v=p.map(x=>x.weight),lo=Math.min(...v),hi=Math.max(...v),d=v.map((y,i)=>(10+i*300/(v.length-1))+','+(90-(y-lo)/((hi-lo)||1)*80)).join(' ');
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),line=document.createElementNS(ns,'polyline');
+  svg.setAttribute('viewBox','0 0 320 100');svg.style.width='100%';
+  line.setAttribute('points',d);line.setAttribute('fill','none');line.setAttribute('stroke','var(--acc)');line.setAttribute('stroke-width','3');svg.append(line);
+  return h('div',{className:'card'},h('b',{},'Peso: '+v[0]+' → '+v.at(-1)+' kg'),svg,h('div',{className:'mut'},'min '+lo+' · max '+hi))}
+
+function viewProg(){
+  const t=today(), cells=[];let d=shift(t,-wd(t)-28);
+  for(;d<=t;d=shift(d,1)){const x=d,p=(S.logs[x]&&S.logs[x].pct)||0;
+    cells.push(h('button',{type:'button',style:p?'background:color-mix(in srgb,var(--acc) '+Math.round(25+p*75)+'%,transparent)':'',onclick:()=>{day=x;tab='today';render();scrollTo(0,0)}},String(parse(x).getDate())))}
+  const list=[...S.progress].sort((a,b)=>b.date.localeCompare(a.date));
+  const tiles=list.flatMap(p=>p.media.map(m=>thumb(m,p.date,()=>showProg(p))));
+  return[h('h1',{},'Progressi'),h('div',{className:'card'},h('div',{className:'cal'},DAYS.map(n=>h('div',{className:'mut',style:'text-align:center'},n)),cells)),
+    chart(),h('div',{className:'row',style:'margin:14px 0'},btn('+ Foto / peso',addProg,'pri grow'),tiles.length>1&&btn('Confronta',compare)),
+    h('div',{className:'grid'},tiles),
+    list.filter(p=>!p.media.length).map(p=>h('div',{className:'card',style:'margin-top:8px',onclick:()=>showProg(p)},short(p.date)+(p.weight?' · '+p.weight+' kg':'')+' ›'))]}
+
+function addProg(){const date=h('input',{type:'date',value:today(),max:today()}),w=h('input',{inputMode:'decimal'}),note=h('textarea'),files=[],info=h('p',{className:'mut'});
+  openSheet('Nuovo progresso',field('Data',date),field('Peso in kg (facoltativo)',w),field('Note',note),
+    h('div',{style:'margin:12px 0'},btn('+ Aggiungi foto',()=>pick('image/*',true,f=>{files.push(...f);info.textContent=files.length+' foto scelte'})),info),
+    btn('Salva',async()=>{const kg=parseFloat(w.value.replace(',','.'))||null;
+      if(!files.length&&!kg&&!note.value.trim())return tell('Aggiungi una foto, il peso o una nota.');
+      await working(async()=>{const media=[];for(const f of files)media.push(await storeFile(f));
+        S.progress.push({id:uid(),date:date.value||today(),weight:kg,note:note.value,media});await save();closeSheet();render()})},'pri'))}
+
+function showProg(p){openSheet(nice(p.date),p.weight&&h('h2',{},p.weight+' kg'),p.note&&h('div',{className:'card',style:'white-space:pre-wrap'},p.note),p.media.map(mediaView),
+  btn('Elimina',async()=>{if(!await ask('Eliminare questo progresso e le sue foto?'))return;S.progress=S.progress.filter(x=>x!==p);await save();await delMedia(p.media);closeSheet();render()},'del'))}
+
+function compare(){const all=S.progress.flatMap(p=>p.media.map(m=>({m,p}))).sort((a,b)=>a.p.date.localeCompare(b.p.date));
+  const opts=sel=>h('select',{},all.map((x,i)=>h('option',{value:i,selected:i===sel},short(x.p.date)+(x.p.weight?' · '+x.p.weight+' kg':'')+' · foto '+(i+1))));
+  const a=opts(0),b=opts(all.length-1),ia=h('img',{alt:''}),ib=h('img',{alt:'',style:'clip-path:inset(0 0 0 50%)'});
+  const range=h('input',{type:'range',min:0,max:100,value:50,oninput:e=>ib.style.clipPath='inset(0 0 0 '+e.target.value+'%)'});
+  const load=(sel,img)=>getURL(all[sel.value].m,sheetUrls).then(u=>img.src=u).catch(()=>{});
+  a.onchange=()=>load(a,ia);b.onchange=()=>load(b,ib);
+  openSheet('Confronta',field('Prima (a sinistra)',a),field('Dopo (a destra)',b),h('div',{className:'cmp',style:'margin-top:12px'},ia,ib),range);load(a,ia);load(b,ib)}
+
+function viewSet(){
+  const set=(k,v)=>{S[k]=v;save();render()};
+  return[h('h1',{},'Opzioni'),
+    h('div',{className:'card'},field('Titolo della schermata principale',h('input',{value:S.title,onchange:e=>set('title',e.target.value.trim()||'Oggi')})),
+      field('Colore',h('input',{type:'color',value:S.accent,onchange:e=>set('accent',e.target.value)})),
+      field('Tema',h('select',{onchange:e=>set('theme',e.target.value)},[['dark','Scuro'],['light','Chiaro']].map(([v,t])=>h('option',{value:v,selected:S.theme===v},t))))),
+    h('h2',{},'Obiettivi giornalieri'),
+    S.goals.map((g,i)=>h('div',{className:'card row'},h('span',{className:'grow'},g.emoji+' '+g.name),i>0&&btn('↑',()=>{[S.goals[i-1],S.goals[i]]=[S.goals[i],S.goals[i-1]];save();render()}),btn('Modifica',()=>editGoal(g)))),
+    btn('+ Nuovo obiettivo',()=>editGoal(),'pri'),
+    h('h2',{},'Sicurezza e dati'),h('div',{className:'card chips'},btn('Cambia password',changePw),btn('Crea backup',backup),btn('Ripristina backup',()=>pick('',false,f=>restore(f[0]))),btn('Blocca ora',lock)),
+    h('p',{className:'mut'},'Se dimentichi la password i dati non si possono recuperare. Fai un backup ogni tanto e salvalo in File.')]}
+
+function editGoal(g){
+  const name=h('input',{value:g?g.name:''}),emoji=h('input',{value:g?g.emoji:'⭐️'}),
+    type=h('select',{},[['check','Da spuntare'],['qty','Quantità'],['workout','Allenamento (dalla scheda)']].map(([v,t])=>h('option',{value:v,selected:g&&g.type===v},t))),
+    target=h('input',{inputMode:'numeric',value:(g&&g.target)||''}),step=h('input',{inputMode:'numeric',value:(g&&g.step)||''}),unit=h('input',{value:(g&&g.unit)||''});
+  const q=h('div',{},field('Obiettivo al giorno',target),field('Quanto aggiunge ogni tocco',step),field('Unità (ml, pagine, minuti…)',unit));
+  type.onchange=()=>q.hidden=type.value!=='qty';type.onchange();
+  openSheet(g?'Modifica obiettivo':'Nuovo obiettivo',field('Nome',name),field('Emoji',emoji),field('Tipo',type),q,
+    h('div',{style:'margin-top:16px'},btn('Salva',()=>{const n={id:g?g.id:uid(),name:name.value.trim(),emoji:emoji.value.trim(),type:type.value};
+      if(!n.name)return tell('Scrivi il nome.');
+      if(n.type==='qty'){n.target=Number(target.value);n.step=Number(step.value);n.unit=unit.value.trim();if(!(n.target>0&&n.step>0))return tell('Obiettivo e incremento devono essere numeri maggiori di zero.')}
+      g?S.goals[S.goals.indexOf(g)]=n:S.goals.push(n);save();closeSheet();render()},'pri')),
+    g&&h('div',{style:'margin-top:30px'},btn('Elimina obiettivo',async()=>{if(!await ask('Eliminare “'+g.name+'”?'))return;S.goals=S.goals.filter(x=>x!==g);save();closeSheet();render()},'del')))}
+
+function changePw(){const o=h('input',{type:'password'}),n=h('input',{type:'password'}),r=h('input',{type:'password'});
+  openSheet('Cambia password',field('Password attuale',o),field('Nuova (almeno 4 caratteri)',n),field('Ripeti la nuova',r),
+    h('div',{style:'margin-top:16px'},btn('Salva',async()=>{if(n.value.length<4||n.value!==r.value)return tell('Le nuove password non coincidono o sono troppo corte.');
+      let master;try{master=await unwrap(o.value,meta,true)}catch{return tell('Password attuale errata.')}
+      await working(async()=>{const m=await wrap(n.value,master);await write('kv',s=>s.put(m,'meta'));meta=m;closeSheet();render();tell('Password cambiata.')})},'pri')))}
+
+/* ---------- backup: [lunghezza][intestazione][dati cifrati] ripetuti ---------- */
+const u32=n=>{const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,n);return b};
+const b64=a=>{let s='';for(const c of new Uint8Array(a))s+=String.fromCharCode(c);return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function record(head,r){const j=enc.encode(JSON.stringify({...head,iv:b64(r.iv)}));return new Blob([u32(j.length),j,u32(r.ct.byteLength),r.ct])}
+async function backup(){const file=await working(async()=>{await queue;
+    const parts=['DIARIO1\n'];const m=enc.encode(JSON.stringify({salt:b64(meta.salt),iv:b64(meta.iv),w:b64(meta.w),it:meta.it}));parts.push(u32(m.length),m);
+    parts.push(record({k:'state'},await get('kv','state')));
+    for(const x of allMedia())for(const y of [x,x.thumb])if(y)for(let i=0;i<y.n;i++){const k=y.id+':'+i;parts.push(record({k},await get('media',k)))}
+    return new File(parts,'backup-'+today()+'.bin',{type:'application/octet-stream'})});
+  if(!file)return;
+  openSheet('Backup pronto',h('p',{},'File cifrato con la tua password, '+(file.size/1048576).toFixed(1)+' MB.'),
+    btn('Salva il file',async()=>{if(navigator.canShare&&navigator.canShare({files:[file]})){picking=true;try{await navigator.share({files:[file]})}catch{}picking=false}
+      else{const u=URL.createObjectURL(file);sheetUrls.push(u);h('a',{href:u,download:file.name}).click()}},'pri'))}
+async function readBackup(file){let o=0;
+  const take=async n=>{if(o+n>file.size)throw 0;const b=await file.slice(o,o+=n).arrayBuffer();return b};
+  const num=async()=>new DataView(await take(4)).getUint32(0);
+  const json=async()=>JSON.parse(dec.decode(await take(await num())));
+  if(dec.decode(await take(8))!=='DIARIO1\n')throw 0;
+  const m=await json(), recs=[];
+  while(o<file.size){const hd=await json(),len=await num();if(o+len>file.size)throw 0;recs.push({k:hd.k,iv:unb64(hd.iv),blob:file.slice(o,o+=len)})}
+  return{meta:{salt:unb64(m.salt),iv:unb64(m.iv),w:unb64(m.w).buffer,it:m.it},recs}}
+function restore(file){const pw=h('input',{type:'password'});
+  openSheet('Ripristina backup',h('p',{},'I dati attuali verranno sostituiti con quelli del file.'),field('Password del backup',pw),
+    h('div',{style:'margin-top:16px'},btn('Ripristina',()=>working(async()=>{
+      let data,key,state,sr;
+      try{data=await readBackup(file);key=await unwrap(pw.value,data.meta);const s=data.recs.find(r=>r.k==='state');sr={iv:s.iv,ct:await s.blob.arrayBuffer()};state=JSON.parse(dec.decode(await decrypt(key,sr,'state')))}
+      catch{return tell('File non valido o password errata.')}
+      const have=new Set(data.recs.map(r=>r.k));
+      const need=[...Object.values(state.ex).flatMap(x=>x.media),...state.progress.flatMap(p=>p.media)].flatMap(x=>[x,x.thumb]).filter(Boolean);
+      if(need.some(x=>Array.from({length:x.n},(_,i)=>x.id+':'+i).some(k=>!have.has(k))))return tell('Il backup è incompleto.');
+      await queue;
+      for(const r of data.recs)if(r.k!=='state'){const v={iv:r.iv,ct:await r.blob.arrayBuffer()};await write('media',s=>s.put(v,r.k))}
+      await write('kv',s=>{s.put(data.meta,'meta');s.put(sr,'state')});
+      meta=data.meta;KEY=key;S=state;await cleanup();closeSheet();render();tell('Backup ripristinato.')}),'pri')))}
+
+/* ---------- avvio ---------- */
+(async()=>{try{db=await openDB();meta=await get('kv','meta')||null;showLock()}catch(e){lockEl.hidden=true;document.body.append('Apri fuori dalla navigazione privata.')}})();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
